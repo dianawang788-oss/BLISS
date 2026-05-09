@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Brain 3D Visualization</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #050505; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #fff; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            pointer-events: none;
+            text-shadow: 0 0 10px rgba(0,255,255,0.5);
+            z-index: 10;
+        }
+        h1 { margin: 0; font-size: 24px; color: #00ffff; }
+        p { margin: 5px 0; font-size: 14px; opacity: 0.8; }
+        .label {
+            position: absolute;
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: bold;
+            pointer-events: none;
+            text-shadow: 1px 1px 2px #000;
+            background: rgba(0,0,0,0.3);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h1>AI Transformer Brain Map</h1>
+        <p>Interactive 3D visualization of my internal architecture</p>
+        <p>Drag to rotate | Scroll to zoom | Right click to pan</p>
+    </div>
+    <div id="labels-container"></div>
+
+    <!-- Three.js CDN -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // Scene setup
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+
+        camera.position.set(30, 20, 50);
+        controls.update();
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x404040, 2);
+        scene.add(ambientLight);
+        const pointLight = new THREE.PointLight(0x00ffff, 100, 200);
+        pointLight.position.set(20, 30, 20);
+        scene.add(pointLight);
+
+        // Architecture Configuration
+        const config = {
+            layers: [
+                { name: "Input Embeddings", nodes: 16, color: 0x00ff88, z: -30 },
+                { name: "Positional Encoding", nodes: 16, color: 0x00ccff, z: -20 },
+                { name: "Transformer Block 1", nodes: 25, color: 0xaa00ff, z: -5 },
+                { name: "Transformer Block 2", nodes: 25, color: 0xff00aa, z: 10 },
+                { name: "Transformer Block 3", nodes: 25, color: 0xffaa00, z: 25 },
+                { name: "Output Head", nodes: 9, color: 0x00ff00, z: 40 }
+            ],
+            nodeSize: 0.5,
+            spacing: 3
+        };
+
+        const layerGroups = [];
+        const allNodes = [];
+        const connections = new THREE.Group();
+        scene.add(connections);
+
+        const labelsContainer = document.getElementById('labels-container');
+
+        // Create Layers and Nodes
+        config.layers.forEach((layerData, layerIndex) => {
+            const group = new THREE.Group();
+            const nodesInLayer = [];
+
+            const cols = Math.ceil(Math.sqrt(layerData.nodes));
+            const rows = Math.ceil(layerData.nodes / cols);
+
+            for (let i = 0; i < layerData.nodes; i++) {
+                const x = (i % cols - (cols - 1) / 2) * config.spacing;
+                const y = (Math.floor(i / cols) - (rows - 1) / 2) * config.spacing;
+
+                const geometry = new THREE.SphereGeometry(config.nodeSize, 16, 16);
+                const material = new THREE.MeshPhongMaterial({
+                    color: layerData.color,
+                    emissive: layerData.color,
+                    emissiveIntensity: 0.5,
+                    transparent: true,
+                    opacity: 0.9
+                });
+                const node = new THREE.Mesh(geometry, material);
+                node.position.set(x, y, layerData.z);
+
+                group.add(node);
+                nodesInLayer.push(node);
+                allNodes.push(node);
+            }
+
+            scene.add(group);
+
+            // Add Label Element
+            const labelDiv = document.createElement('div');
+            labelDiv.className = 'label';
+            labelDiv.textContent = layerData.name;
+            labelsContainer.appendChild(labelDiv);
+
+            layerGroups.push({
+                nodes: nodesInLayer,
+                data: layerData,
+                labelElement: labelDiv,
+                center: new THREE.Vector3(0, (rows * config.spacing) / 2 + 2, layerData.z)
+            });
+        });
+
+        // Create Connections between layers
+        const lineMaterial = new THREE.LineBasicMaterial({
+            color: 0x666666,
+            transparent: true,
+            opacity: 0.15
+        });
+
+        for (let i = 0; i < layerGroups.length - 1; i++) {
+            const currentLayer = layerGroups[i].nodes;
+            const nextLayer = layerGroups[i+1].nodes;
+
+            currentLayer.forEach(nodeA => {
+                const numConnections = 1 + Math.floor(Math.random() * 2);
+                for(let k = 0; k < numConnections; k++) {
+                    const nodeB = nextLayer[Math.floor(Math.random() * nextLayer.length)];
+                    const points = [];
+                    points.push(nodeA.position.clone());
+                    points.push(nodeB.position.clone());
+
+                    const lineGeometry = new THREE.BufferGeometry().setFromPoints(points);
+                    const line = new THREE.Line(lineGeometry, lineMaterial);
+                    connections.add(line);
+                }
+            });
+        }
+
+        // Particle System for "Data Flow"
+        const particlesCount = 300;
+        const particleGeometry = new THREE.BufferGeometry();
+        const particlePositions = new Float32Array(particlesCount * 3);
+        const particleSpeeds = [];
+
+        for (let i = 0; i < particlesCount; i++) {
+            const startLayerIdx = Math.floor(Math.random() * (layerGroups.length - 1));
+            const startNode = layerGroups[startLayerIdx].nodes[Math.floor(Math.random() * layerGroups[startLayerIdx].nodes.length)];
+            const endNode = layerGroups[startLayerIdx + 1].nodes[Math.floor(Math.random() * layerGroups[startLayerIdx + 1].nodes.length)];
+
+            particlePositions[i * 3] = startNode.position.x;
+            particlePositions[i * 3 + 1] = startNode.position.y;
+            particlePositions[i * 3 + 2] = startNode.position.z;
+
+            particleSpeeds.push({
+                start: startNode.position.clone(),
+                end: endNode.position.clone(),
+                progress: Math.random(),
+                speed: 0.003 + Math.random() * 0.007,
+                layerIdx: startLayerIdx
+            });
+        }
+
+        particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+        const particleMaterial = new THREE.PointsMaterial({
+            color: 0xffffff,
+            size: 0.2,
+            transparent: true,
+            opacity: 0.8,
+            blending: THREE.AdditiveBlending
+        });
+        const particleSystem = new THREE.Points(particleGeometry, particleMaterial);
+        scene.add(particleSystem);
+
+        const tempVec = new THREE.Vector3();
+
+        // Animation Loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Animate particles
+            const positions = particleSystem.geometry.attributes.position.array;
+            for (let i = 0; i < particlesCount; i++) {
+                const p = particleSpeeds[i];
+                p.progress += p.speed;
+
+                if (p.progress >= 1) {
+                    p.progress = 0;
+                    const nextLayerIdx = (p.layerIdx + 1) % (layerGroups.length - 1);
+                    p.layerIdx = nextLayerIdx;
+                    const startNode = layerGroups[p.layerIdx].nodes[Math.floor(Math.random() * layerGroups[p.layerIdx].nodes.length)];
+                    const endNode = layerGroups[p.layerIdx + 1].nodes[Math.floor(Math.random() * layerGroups[p.layerIdx + 1].nodes.length)];
+                    p.start.copy(startNode.position);
+                    p.end.copy(endNode.position);
+                }
+
+                positions[i * 3] = p.start.x + (p.end.x - p.start.x) * p.progress;
+                positions[i * 3 + 1] = p.start.y + (p.end.y - p.start.y) * p.progress;
+                positions[i * 3 + 2] = p.start.z + (p.end.z - p.start.z) * p.progress;
+            }
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+
+            // Pulse nodes
+            const time = Date.now() * 0.002;
+            allNodes.forEach((node, i) => {
+                const pulse = Math.sin(time + i * 0.1) * 0.1 + 1;
+                node.scale.set(pulse, pulse, pulse);
+            });
+
+            // Update Labels Position
+            layerGroups.forEach(lg => {
+                tempVec.copy(lg.center);
+                tempVec.project(camera);
+
+                const x = (tempVec.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (tempVec.y * -0.5 + 0.5) * window.innerHeight;
+
+                lg.labelElement.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px)`;
+                lg.labelElement.style.display = tempVec.z > 1 ? 'none' : 'block';
+            });
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // Handle Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+    </script>
+</body>
+</html>
